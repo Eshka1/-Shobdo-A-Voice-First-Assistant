@@ -184,6 +184,7 @@ function startListening() {
     };
     recognition.onerror = (event) => {
         console.log("Recognition error:", event.error);
+        if (event.error === "aborted") return;       // we stopped it on purpose
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
             statusEl.textContent = t("micBlocked");
         } else if (event.error === "no-speech") {
@@ -228,7 +229,16 @@ slowBtn.addEventListener("click", () => {
 });
 
 stopBtn.addEventListener("click", () => {
-    window.speechSynthesis.cancel();
+    window.speechSynthesis.cancel();                 // stop talking
+    if (recognition) recognition.abort();            // stop listening
+
+    if (pendingId) {
+        sendCommand(t("no"));                        // cancel the yes/no question on the server
+        return;
+    }
+    const wasAsking = pendingTask || awaiting;       // "what time?" or "who?"
+    pendingTask = awaiting = null;
+    statusEl.textContent = wasAsking ? (currentLang === "bn" ? "বাতিল করা হয়েছে।" : "Cancelled.") : "";
 });
 
 form.addEventListener("submit", (event) => {
@@ -317,6 +327,13 @@ let pendingTask = null;    // Shobdo asked "what time?"
 let awaiting = null;       // Shobdo asked "who should I call?"
 
 async function sendCommand(text) {
+    // Saying "stop" or "cancel" also ends a "what time?" or "who?" question
+    const word = text.replace(/[।.!?]/g, "").trim().toLowerCase();
+    if ((pendingTask || awaiting) && ["থামো", "থামুন", "বাতিল", "stop", "cancel"].includes(word)) {
+        stopBtn.click();
+        return;
+    }
+
     const body = { text: text, lang: currentLang };
     if (pendingId) body.pending_id = pendingId;
     else if (pendingTask) body.task = pendingTask;
