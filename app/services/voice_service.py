@@ -5,6 +5,7 @@ One entry point, handle_voice_command(), runs the plan's pipeline:
 Nothing is saved until the SERVER receives a clear "yes" for a pending action it stored itself.
 Pure logic (no Flask), so it is easy to test. Returns (payload_dict, http_status).
 """
+import re
 import unicodedata
 from datetime import datetime, timezone
 
@@ -248,8 +249,10 @@ def _handle_contact_answer(confirmations, user_id, text, now, directory):
         return _say('unsupported', MESSAGES['unsupported'], intent='call'), 200
     return _propose_call(confirmations, directory, user_id, clean_task(text), now)
 
-
 def _handle_time_answer(confirmations, user_id, text, task, now):
+    # This is an answer to "what time?", so "এগারোটা" or "এগারো টা" is a time, like "এগারোটায়"
+    text = re.sub(r'\s*টা(?![\u0980-\u09ff])', unicodedata.normalize('NFC', 'টায়'),
+                  unicodedata.normalize('NFC', text))
     when = parse_datetime(text, now=now)
     if when['status'] == 'clarify':
         return _clarify_payload({'intent': 'reminder', **when}, task=task), 200
