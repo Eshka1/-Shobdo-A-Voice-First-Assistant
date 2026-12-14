@@ -5,6 +5,9 @@ For elderly people and people with limited reading ability. Speak, listen, confi
 ## Features
 Voice reminders with clarification and confirmation, read-aloud messages, contact calling
 (the user presses call), emergency help, shopping list, voice navigation, repeat / slower / stop.
+**Digital Guide (প্রযুক্তি সহায়ক):** step-by-step help with Wi-Fi, Bluetooth, text size, sound,
+calls, photos, WhatsApp, battery and scam safety on Android, iPhone, Windows and Mac. It only
+speaks the steps and never changes the device. See [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Run (Windows)
     python -m venv .venv
@@ -12,6 +15,13 @@ Voice reminders with clarification and confirmation, read-aloud messages, contac
     copy .env.example .env      (set SECRET_KEY, MONGO_URI, DEMO_LOGIN_ENABLED=true)
     .\.venv\Scripts\python.exe run.py
 Open http://127.0.0.1:5000 in Chrome. MongoDB must be running.
+
+## Run (Mac, e.g. MacBook Air M1)
+    python3 -m venv .venv && source .venv/bin/activate
+    pip install -r requirements.txt
+    cp .env.example .env        (set SECRET_KEY, MONGO_URI, DEMO_LOGIN_ENABLED=true)
+    python run.py
+A 403 on port 5000 means AirPlay Receiver is on: System Settings → General → AirDrop & Handoff.
 
 ## Tests
     .\.venv\Scripts\python.exe -m pytest -q
