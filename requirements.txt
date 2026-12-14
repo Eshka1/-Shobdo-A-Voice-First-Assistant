@@ -13,3 +13,4 @@ flask-pymongo
 tzdata
 mongomock
 waitress
+google-genai

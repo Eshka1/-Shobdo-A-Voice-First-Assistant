@@ -53,6 +53,10 @@ def create_app(config_name=None):
     app.register_blueprint(messages_bp)
     from app.routes.pages import pages_bp
     app.register_blueprint(pages_bp)
+    from app.routes.assistant import assistant_bp
+    app.register_blueprint(assistant_bp)
+    from app.routes.caregiver import caregiver_bp
+    app.register_blueprint(caregiver_bp)
 
     @app.route('/health')
     def health():

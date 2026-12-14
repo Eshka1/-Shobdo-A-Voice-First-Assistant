@@ -1,5 +1,10 @@
+import hashlib
+import hmac
 import os
+import re
 import secrets
+from datetime import datetime, timezone
+
 import bcrypt
 from flask import Blueprint, request, jsonify, session, current_app, abort
 from flask_login import login_user, logout_user, login_required, current_user
@@ -32,8 +37,9 @@ def register():
     if error:
         return jsonify({'error': error}), 400
 
-    # Role is decided by the server, never by the request
-    role = 'user'
+    # Role is decided by the server. The request may only choose user or caregiver
+    # (validated above); admin is never possible from this form.
+    role = data['account_type']
     bootstrap = os.environ.get('ADMIN_BOOTSTRAP_EMAIL', '').strip().lower()
     if bootstrap and data['email'] == bootstrap \
             and mongo.db.users.count_documents({'role': 'admin'}) == 0:
@@ -71,6 +77,48 @@ def login():
     session.permanent = True
     return jsonify({'user': User.to_json(user),
                     'csrf_token': generate_csrf()}), 200
+
+
+# ---------------------------------------------------------------- phone pairing (Feature 18)
+_CODE_RE = re.compile(r'^[0-9]{6}$')
+_TO_ASCII = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
+
+
+def code_hash(code):
+    """Only a keyed hash of a pairing code is stored, never the code itself."""
+    key = current_app.config['SECRET_KEY'].encode('utf-8')
+    return hmac.new(key, code.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+@auth_bp.route('/pair', methods=['POST'])
+@limiter.limit('5 per minute')
+def pair_device():
+    """An elderly user's phone types the 6-digit code its caregiver got. No password.
+
+    The code works once, for 10 minutes. The phone then stays signed in (remember-me
+    cookie) until the caregiver presses "Sign out this phone"."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {'code'} or not isinstance(data['code'], str):
+        return jsonify({'error': 'Send only {"code": "123456"}'}), 400
+    code = ''.join(data['code'].translate(_TO_ASCII).split())    # Bangla digits are fine too
+    if not _CODE_RE.match(code):
+        return jsonify({'error': 'The code has 6 digits'}), 400
+
+    now = datetime.now(timezone.utc)
+    # Atomic: a code can be used only once, even if two phones send it at the same moment.
+    record = mongo.db.pairing_codes.find_one_and_delete(
+        {'code_hash': code_hash(code), 'expires_at': {'$gt': now}})
+    if record is None:
+        return jsonify({'error': 'This code is wrong or has expired. Ask your family for a new one.'}), 401
+    user = mongo.db.users.find_one({'_id': record['user_id']})
+    if user is None or user.get('role') != 'user':
+        return jsonify({'error': 'This code is wrong or has expired. Ask your family for a new one.'}), 401
+
+    mongo.db.users.update_one({'_id': user['_id']}, {'$set': {'device_paired_at': now}})
+    session.clear()
+    login_user(LoginUser(user), remember=True)
+    session.permanent = True
+    return jsonify({'user': User.to_json(user), 'csrf_token': generate_csrf()}), 200
 
 
 def _demo_user():
@@ -146,4 +194,5 @@ def logout():
 @login_required
 def me():
     return jsonify({'user': {'id': current_user.id, 'name': current_user.name,
-                             'email': current_user.email, 'role': current_user.role}}), 200
+                             'email': current_user.email, 'role': current_user.role,
+                             'paired_device': current_user.managed}}), 200

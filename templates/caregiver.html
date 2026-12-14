@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Caregiver - Shobdo{% endblock %}
+
+{% block content %}
+<div class="container mt-4 mb-5 caregiver">
+    <div class="neu-card mx-auto mb-4">
+        <h1 class="h2 mb-2">Caregiver page</h1>
+        <p class="fs-5 mb-0">Add the person you care for, then connect their phone with a one-time code.
+            They never need a password.</p>
+    </div>
+
+    <div class="neu-card mx-auto mb-4">
+        <h2 class="h4">Add a person</h2>
+        <div id="form-error" class="alert alert-danger d-none" role="alert"></div>
+        <form id="person-form" class="d-flex gap-2 flex-wrap" novalidate>
+            <label for="person-name" class="visually-hidden">Their name</label>
+            <input type="text" id="person-name" class="form-control command-input flex-grow-1" maxlength="60"
+                placeholder="Their name, e.g. Ammu" required>
+            <button type="submit" class="btn action-btn send-btn">
+                <span class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span>Add
+            </button>
+        </form>
+    </div>
+
+    <div id="people" aria-live="polite"></div>
+
+    <div class="text-center mt-4">
+        <a href="{{ url_for('pages.home') }}" class="btn action-btn px-5">Open Shobdo</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/caregiver.js') }}"></script>
+{% endblock %}

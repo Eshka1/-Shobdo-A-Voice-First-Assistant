@@ -210,7 +210,8 @@ def test_opening_the_page_signs_in_the_demo_user_in_demo_mode():
 
 def test_opening_the_page_does_not_sign_anyone_in_when_demo_mode_is_off(app):
     c = Client(app)
-    assert c.get('/').status_code == 200
+    r = c.get('/')                       # Feature 18: the home page now needs a sign-in
+    assert r.status_code == 302 and r.headers['Location'].endswith('/login')
     assert c.get('/api/auth/me').status_code == 401
     assert mongo.db.users.count_documents({}) == 0
 
