@@ -85,7 +85,7 @@ function clearList() {
     });
 }
 
-const SKIP = new Set(N("যোগ করো করুন করে কর দাও দিন দিয়ো লিখে লিখো রাখো বানাও তৈরি একটা আমার আমাকে প্লিজ add to my the a prepare make create please in on bazar bazaar shopping list").split(" "));
+const SKIP = new Set(N("আরে যোগ করো করুন করে কর দাও দিন দিয়ো লিখে লিখো রাখো বানাও তৈরি একটা আমার আমাকে প্লিজ add to my the a prepare make create please in on bazar bazaar shopping list").split(" "));
 
 function addItems(text) {
     const clean = words(text.replace(/,/g, " | ")).filter((w) => !SKIP.has(w) && !/^(বাজার|লিস্ট|তালিকা|ফর্দ)/.test(w)).join(" ");
@@ -131,7 +131,8 @@ async function handle(text) {
         if (target) { target.scrollIntoView({ behavior: "smooth" }); tell(say2("এই যে।", "Here it is.")); return true; }
     }
     if (has(/^(হোম|হোমে যাও|উপরে যাও|go home|home)$/)) { window.scrollTo({ top: 0, behavior: "smooth" }); tell(say2("হোমে আছেন।", "You are home.")); return true; }
-    if (!reminder && has(/বাজার|ফর্দ|bazar|bazaar|shopping/) && has(/লিস্ট|তালিকা|ফর্দ|যোগ|list|add/)) {
+    // Chrome often drops "বাজার", so "লিস্টে ..." or "... যোগ করো" is enough
+    if (!reminder && (has(/যোগ কর/) || (has(/বাজার|লিস্ট|ফর্দ|bazar|bazaar|shopping|list/) && has(/লিস্ট|তালিকা|ফর্দ|যোগ|list|add/)))) {
         if (has(/পড়|পড়|শোনা|read/)) readList();
         else if (has(/মুছ|clear|delete/)) clearList();
         else addItems(text);
