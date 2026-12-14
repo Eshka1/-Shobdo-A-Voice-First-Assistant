@@ -326,13 +326,20 @@ async function checkDue() {
 let pendingId = null;      // a yes/no question is waiting
 let pendingTask = null;    // Shobdo asked "what time?"
 let awaiting = null;       // Shobdo asked "who should I call?"
+let timeQuestion = null;   // "morning or night?" / "tomorrow?" : remembers the earlier words
 
 async function sendCommand(text) {
     // Saying "stop" or "cancel" also ends a "what time?" or "who?" question
     const word = text.replace(/[।.!?]/g, "").trim().toLowerCase();
-    if ((pendingTask || awaiting) && ["থামো", "থামুন", "বাতিল", "stop", "cancel"].includes(word)) {
+    if ((pendingTask || awaiting) && ["থামো", "থামুন", "বাতিল", "না", "stop", "cancel", "no"].includes(word)) {
         stopBtn.click();
         return;
+    }
+
+    // An answer like "রাত" or "হ্যাঁ" has no hour in it, so send the earlier words with it
+    if (pendingTask && timeQuestion && !/[0-9০-৯]|টা/.test(word)) {
+        const saidYes = ["হ্যাঁ", "হ্যা", "yes"].includes(word);
+        text = (timeQuestion.code === "past_today" && saidYes ? "কাল" : text) + " " + timeQuestion.text;
     }
 
     const body = { text: text, lang: currentLang };
@@ -361,6 +368,7 @@ async function sendCommand(text) {
     pendingId = (d.state === "confirm" || d.state === "waiting") ? d.pending_id : null;
     pendingTask = d.state === "clarify" ? (d.task || null) : null;
     awaiting = d.state === "clarify" ? (d.awaiting || null) : null;
+    timeQuestion = (d.code === "need_period" || d.code === "past_today") ? { code: d.code, text: text } : null;
     showConfirmButtons();
 
     const reply = currentLang === "bn" ? d.message_bn : d.message_en;

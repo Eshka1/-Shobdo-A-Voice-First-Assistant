@@ -48,7 +48,8 @@ RULES = {
 
 # Words that only carry the command itself (removed when extracting the task / target)
 _REMINDER_WORDS = {'মনে', 'করিয়ে', 'করাও', 'করাবে', 'করাইও', 'দিও', 'দাও', 'দিন',
-                   'দিবে', 'দেবে', 'রিমাইন্ডার', 'reminder', 'remind', 'set', 'সেট'}
+                   'দিবে', 'দেবে', 'রিমাইন্ডার', 'reminder', 'remind', 'set', 'সেট',
+                   'দিই', 'দি', 'দিয়ো', 'দিয়েন', 'দেন', 'দেও', 'দিবা', 'দিবেন', 'দেবেন', 'দিব', 'দিবো', 'দেব'}
 _FILLER = {'me', 'to', 'that', 'at', 'on', 'please', 'a', 'my', 'the',
            'আমাকে', 'আমায়', 'প্লিজ', 'করো', 'করুন', 'কর'}
 _CALL_WORDS = {'কল', 'call', 'phone', 'dial', 'দাও', 'দিন', 'দিও', 'একটা', 'লাগাও', 'লাগান',

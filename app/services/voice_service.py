@@ -123,9 +123,11 @@ def _propose_reminder(confirmations, user_id, task, remind_at, assumed_today, no
     if len(task) > MAX_TITLE_LENGTH:
         return _say('clarify', MESSAGES['too_long'], intent='reminder', code='too_long'), 200
     when_bn, when_en = describe_time(remind_at, now)
+    # "রাত ৯টায়" (at 9), or "... ৩০ মিনিটে" when there are minutes
+    at_bn = when_bn + ('ে' if when_bn.endswith('মিনিট') else unicodedata.normalize('NFC', 'য়'))
     proposed = confirmations.propose(
         user_id, 'reminder', {'task': task, 'remind_at': remind_at.isoformat()},
-        f'{when_bn}, "{task}" মনে করিয়ে দেব। ঠিক আছে?',
+        f'{at_bn} {task} মনে করিয়ে দিয়ো। ঠিক আছে?',
         f'I will remind you to "{task}" {when_en}. Is that correct?',
         now=now, replaces=replaces)
     return _say('confirm', (proposed['summary_bn'], proposed['summary_en']),
@@ -251,8 +253,10 @@ def _handle_contact_answer(confirmations, user_id, text, now, directory):
 
 def _handle_time_answer(confirmations, user_id, text, task, now):
     # This is an answer to "what time?", so "এগারোটা" or "এগারো টা" is a time, like "এগারোটায়"
-    text = re.sub(r'\s*টা(?![\u0980-\u09ff])', unicodedata.normalize('NFC', 'টায়'),
-                  unicodedata.normalize('NFC', text))
+    text = unicodedata.normalize('NFC', text)
+    at = unicodedata.normalize('NFC', 'টায়')
+    if at not in text and not re.search(r'\d', text):     # otherwise "একটা ওষুধ" would become 1 o'clock
+        text = re.sub(r'\s*টা(?![\u0980-\u09ff])', at, text)
     when = parse_datetime(text, now=now)
     if when['status'] == 'clarify':
         return _clarify_payload({'intent': 'reminder', **when}, task=task), 200
