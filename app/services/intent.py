@@ -22,7 +22,9 @@ _Y = unicodedata.normalize('NFC', 'য়')   # NFC splits য় into two codep
 RULES = {
     'reminder': [
         [['মনে'], ['করিয়ে', 'করাও', 'করাবে', 'করাইও']],
-        [['রিমাইন্ডার*', 'reminder', 'remind']],
+        [['রিমাইন্ডার*', 'reminder', 'remind', 'অ্যালার্ম*', 'alarm']],
+        [['ডেকে', 'উঠিয়ে'], ['দিও', 'দাও', 'দিয়েন', 'দিন']],
+        [['wake'], ['me']],
     ],
     'read_message': [
         [['মেসেজ*', 'বার্তা*', 'এসএমএস*', 'message', 'messages', 'sms'],
@@ -49,7 +51,7 @@ RULES = {
 # Words that only carry the command itself (removed when extracting the task / target)
 _REMINDER_WORDS = {'মনে', 'করিয়ে', 'করাও', 'করাবে', 'করাইও', 'দিও', 'দাও', 'দিন',
                    'দিবে', 'দেবে', 'রিমাইন্ডার', 'reminder', 'remind', 'set', 'সেট',
-                   'দিই', 'দি', 'দিয়ো', 'দিয়েন', 'দেন', 'দেও', 'দিবা', 'দিবেন', 'দেবেন', 'দিব', 'দিবো', 'দেব'}
+                   'দিই', 'দি', 'দিয়ো', 'দিয়েন', 'দেন', 'দেও', 'দিবা', 'দিবেন', 'অ্যালার্ম', 'alarm', 'ডেকে', 'উঠিয়ে', 'wake', 'up', 'আমার', 'for', 'an', 'দেবেন', 'দিব', 'দিবো', 'দেব'}
 _FILLER = {'me', 'to', 'that', 'at', 'on', 'please', 'a', 'my', 'the',
            'আমাকে', 'আমায়', 'প্লিজ', 'করো', 'করুন', 'কর'}
 _CALL_WORDS = {'কল', 'call', 'phone', 'dial', 'দাও', 'দিন', 'দিও', 'একটা', 'লাগাও', 'লাগান',
@@ -70,6 +72,8 @@ MESSAGES = {
                         "I didn't understand. Do you want a reminder, to hear a message, or to make a call?"),
     'ambiguous_command': ('একসাথে একাধিক কথা শুনলাম। একটা একটা করে বলুন।',
                           'I heard more than one request. Please say one at a time.'),
+    'offer_reminder': ('পরীক্ষার জন্য কি রিমাইন্ডার সেট করে দেব?',
+                       'Shall I set a reminder for your exam?'),
     'missing_task': ('কী মনে করিয়ে দেব?', 'What should I remind you about?'),
 }
 
@@ -154,6 +158,12 @@ def interpret(text, now=None):
     # "remind me to call mum" is a reminder whose task mentions a call.
     if 'reminder' in found:
         found = ['reminder']
+    # A statement about an exam is only an OFFER: nothing happens without a time and a yes.
+    if not found and _hit(tokens, ['exam', 'xm', 'পরীক্ষা*']) and _hit(tokens, ['আছে']):
+        out = _clarify('reminder', 'offer_reminder')
+        out['task'] = 'পরীক্ষা'
+        out['day'] = next((t for t in tokens if t in TOMORROW or t in DAY_AFTER), None)
+        return out
     if len(found) == 0:
         return _clarify('unknown', 'unknown_command')
     if len(found) > 1:
@@ -162,6 +172,8 @@ def interpret(text, now=None):
     intent = found[0]
     if intent == 'reminder':
         task = _extract_task(tokens)
+        if not task and _hit(tokens, ['ডেকে', 'উঠিয়ে', 'wake', 'অ্যালার্ম*', 'alarm']):
+            task = 'ঘুম থেকে ওঠা'
         if not task:
             return _clarify('reminder', 'missing_task')
         when = parse_datetime(clean, now=now)

@@ -326,12 +326,13 @@ async function checkDue() {
 let pendingId = null;      // a yes/no question is waiting
 let pendingTask = null;    // Shobdo asked "what time?"
 let awaiting = null;       // Shobdo asked "who should I call?"
+let dayHint = null;        // "কাল" from the first sentence
 let timeQuestion = null;   // "morning or night?" / "tomorrow?" : remembers the earlier words
 
 async function sendCommand(text) {
     // Saying "stop" or "cancel" also ends a "what time?" or "who?" question
     const word = text.replace(/[।.!?]/g, "").trim().toLowerCase();
-    if ((pendingTask || awaiting) && ["থামো", "থামুন", "বাতিল", "না", "stop", "cancel", "no"].includes(word)) {
+    if ((pendingTask || awaiting) && ["থামো", "থামুন", "বাতিল", "না", "lagbe na", "bad dao", "লাগবে না", "বাদ দাও", "stop", "cancel", "no"].includes(word)) {
         stopBtn.click();
         return;
     }
@@ -340,6 +341,10 @@ async function sendCommand(text) {
     if (pendingTask && timeQuestion && !/[0-9০-৯]|টা/.test(word)) {
         const saidYes = ["হ্যাঁ", "হ্যা", "yes"].includes(word);
         text = (timeQuestion.code === "past_today" && saidYes ? "কাল" : text) + " " + timeQuestion.text;
+    }
+
+    if (pendingTask && dayHint && !/কাল|আজ|পরশু|kal|klk|aj|porshu|today|tomorrow/i.test(text)) {
+        text += " " + dayHint;
     }
 
     const body = { text: text, lang: currentLang };
@@ -369,6 +374,7 @@ async function sendCommand(text) {
     pendingTask = d.state === "clarify" ? (d.task || null) : null;
     awaiting = d.state === "clarify" ? (d.awaiting || null) : null;
     timeQuestion = (d.code === "need_period" || d.code === "past_today") ? { code: d.code, text: text } : null;
+    dayHint = pendingTask ? (d.day || dayHint) : null;
     showConfirmButtons();
 
     const reply = currentLang === "bn" ? d.message_bn : d.message_en;
