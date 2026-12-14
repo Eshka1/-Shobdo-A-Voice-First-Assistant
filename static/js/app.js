@@ -312,26 +312,56 @@ async function checkDue() {
         await api("/api/reminders/" + r.id + "/ack", "POST");
     }
 }
-let pendingId = null;
+let pendingId = null;      // a yes/no question is waiting
+let pendingTask = null;    // Shobdo asked "what time?"
+let awaiting = null;       // Shobdo asked "who should I call?"
 
 async function sendCommand(text) {
-    const res = await api("/api/voice-command", "POST",
-        { text: text, lang: currentLang, pending_id: pendingId });
+    const body = { text: text, lang: currentLang };
+    if (pendingId) body.pending_id = pendingId;
+    else if (pendingTask) body.task = pendingTask;
+    else if (awaiting) body.awaiting = awaiting;
+
+    const res = await api("/api/voice-command", "POST", body);
     if (!res.ok) {
-        pendingId = null;
+        pendingId = pendingTask = awaiting = null;
         showConfirmButtons();
         statusEl.textContent = t("micError");
         speak(t("micError"));
         return;
     }
     const d = res.data;
-    const reply = currentLang === "bn" ? d.message_bn : d.message_en;
-    pendingId = d.state === "confirm" ? d.pending_id : null;
+
+    // Spoken "repeat", "slower" or "stop": act like the button and keep the question open
+    if (d.state === "control") {
+        if (d.action === "repeat") repeatBtn.click();
+        if (d.action === "slow_down") slowBtn.click();
+        if (d.action === "stop") stopBtn.click();
+        return;
+    }
+
+    pendingId = (d.state === "confirm" || d.state === "waiting") ? d.pending_id : null;
+    pendingTask = d.state === "clarify" ? (d.task || null) : null;
+    awaiting = d.state === "clarify" ? (d.awaiting || null) : null;
     showConfirmButtons();
+
+    const reply = currentLang === "bn" ? d.message_bn : d.message_en;
     statusEl.textContent = reply;
     speak(reply);
+
+    if (d.action === "open_dialer") showCallLink(d.tel, d.contact.name);
     if (d.state === "done" || d.state === "cancelled") loadReminders();
 }
+
+// A big call button. The user taps it, so nothing is ever dialled automatically.
+function showCallLink(tel, name) {
+    const link = document.createElement("a");
+    link.href = tel;
+    link.className = "btn action-btn d-block mt-3";
+    link.textContent = "📞 " + name;
+    statusEl.append(link);
+}
+
 const confirmRow = document.getElementById("confirm-row");
 
 function showConfirmButtons() {
