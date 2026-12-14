@@ -130,6 +130,7 @@ function applyLanguage(lang) {
     statusEl.textContent = "";
     localStorage.setItem("shobdo-lang", lang);
     loadReminders();
+    loadMessages();
 }
 
 function speak(text) {
@@ -387,6 +388,43 @@ function showConfirmButtons() {
 
 document.getElementById("yes-btn").addEventListener("click", () => sendCommand(t("yes")));
 document.getElementById("no-btn").addEventListener("click", () => sendCommand(t("no")));
+// ---------- My messages: pick one and hear it ----------
+TEXT.en.messagesTitle = "My messages";
+TEXT.bn.messagesTitle = "আমার মেসেজ";
+TEXT.en.noMessages = "No messages.";
+TEXT.bn.noMessages = "কোনো মেসেজ নেই।";
+
+const messageListEl = document.getElementById("message-list");
+
+async function loadMessages() {
+    const res = await api("/api/messages");
+    messageListEl.replaceChildren();
+    if (!res.ok || res.data.messages.length === 0) {
+        const p = document.createElement("p");
+        p.className = "text-center fs-5";
+        p.textContent = t("noMessages");
+        messageListEl.append(p);
+        return;
+    }
+    res.data.messages.forEach((m) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn action-btn d-block w-100 mb-3";
+        btn.textContent = "🔊 " + m.sender;
+        btn.addEventListener("click", () => readMessage(m.id));
+        messageListEl.append(btn);
+    });
+}
+
+async function readMessage(id) {
+    const res = await api("/api/messages/read", "POST", { message_id: id });
+    const reply = res.ok
+        ? (currentLang === "bn" ? res.data.speak_bn : res.data.speak_en)
+        : t("micError");
+    statusEl.textContent = reply;
+    speak(reply);
+}
+
 // On page load: restore the last chosen language
 if (localStorage.getItem("shobdo-lang") === "bn") {
     document.getElementById("lang-bn").checked = true;
