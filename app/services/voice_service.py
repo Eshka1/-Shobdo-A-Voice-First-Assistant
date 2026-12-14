@@ -251,8 +251,10 @@ def _handle_contact_answer(confirmations, user_id, text, now, directory):
 
 def _handle_time_answer(confirmations, user_id, text, task, now):
     # This is an answer to "what time?", so "এগারোটা" or "এগারো টা" is a time, like "এগারোটায়"
-    text = re.sub(r'\s*টা(?![\u0980-\u09ff])', unicodedata.normalize('NFC', 'টায়'),
-                  unicodedata.normalize('NFC', text))
+    text = unicodedata.normalize('NFC', text)
+    at = unicodedata.normalize('NFC', 'টায়')
+    if at not in text and not re.search(r'\d', text):     # otherwise "একটা ওষুধ" would become 1 o'clock
+        text = re.sub(r'\s*টা(?![\u0980-\u09ff])', at, text)
     when = parse_datetime(text, now=now)
     if when['status'] == 'clarify':
         return _clarify_payload({'intent': 'reminder', **when}, task=task), 200
