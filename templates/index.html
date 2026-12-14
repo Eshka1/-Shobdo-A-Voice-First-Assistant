@@ -29,6 +29,15 @@
             <button type="button" id="no-btn" class="btn action-btn action-cancel" data-i18n="no">No</button>
         </div>
 
+        <section class="chat mt-4" aria-labelledby="chat-heading">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h2 id="chat-heading" class="h5 mb-0" data-i18n="chatTitle">Conversation</h2>
+                <button type="button" id="new-chat-btn" class="btn action-btn action-cancel chat-new"
+                    data-i18n="newChat">New conversation</button>
+            </div>
+            <div id="chat-log" class="chat-log" role="log" aria-live="polite" aria-labelledby="chat-heading"></div>
+        </section>
+
         <form id="command-form" class="mt-4" autocomplete="off">
             <label for="command-input" class="form-label fs-5" data-i18n="typeLabel">Or type your request</label>
             <div class="d-flex gap-2">

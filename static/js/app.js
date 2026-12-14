@@ -23,11 +23,11 @@ const stopBtn = document.getElementById("stop-btn");
 const TEXT = {
     en: {
         langGroup: "Choose language",
-        welcome: "Welcome! Press the button to talk to Shobdo.",
+        welcome: "Press the button and talk to Shobdo about anything.",
         mic: "Speak",
         micLabel: "Start speaking",
         typeLabel: "Or type your request",
-        placeholder: "Remind me to take medicine at 9 PM",
+        placeholder: "Ask anything, or: remind me to take medicine at 9 PM",
         send: "Send",
         remindersTitle: "My reminders",
         done: "Done",
@@ -45,11 +45,11 @@ const TEXT = {
     },
     bn: {
         langGroup: "ভাষা বেছে নিন",
-        welcome: "স্বাগতম! শব্দের সঙ্গে কথা বলতে বোতামটি চাপুন।",
+        welcome: "বোতাম চেপে শব্দের সঙ্গে যেকোনো কথা বলুন।",
         mic: "বলুন",
         micLabel: "কথা বলা শুরু করুন",
         typeLabel: "অথবা আপনার অনুরোধ লিখুন",
-        placeholder: "রাত ৯টায় ওষুধ খেতে মনে করিয়ে দিন",
+        placeholder: "যেকোনো প্রশ্ন, বা: রাত ৯টায় ওষুধ খেতে মনে করিয়ে দিন",
         send: "পাঠান",
         remindersTitle: "আমার রিমাইন্ডার",
         done: "সম্পন্ন",
@@ -89,9 +89,15 @@ TEXT.bn.yes = "হ্যাঁ";
 TEXT.bn.no = "না";
 TEXT.en.loginNeeded = "Please sign in to see your reminders.";
 TEXT.bn.loginNeeded = "রিমাইন্ডার দেখতে অনুগ্রহ করে সাইন ইন করুন।";
+// Feature 19: conversation panel
+Object.assign(TEXT.en, { chatTitle: "Conversation", newChat: "New conversation",
+    chatEmpty: "Ask me anything. For example: Why does it rain?", thinking: "Thinking..." });
+Object.assign(TEXT.bn, { chatTitle: "কথোপকথন", newChat: "নতুন কথা শুরু",
+    chatEmpty: "যেকোনো কিছু জিজ্ঞেস করুন। যেমন: বৃষ্টি কেন হয়?", thinking: "ভাবছি..." });
 let currentLang = "en";
 let slow = false;
 let lastSpoken = "";
+let lastLang = null;       // language of the last spoken text (an AI answer may be in the other one)
 
 function t(key) {
     return TEXT[currentLang][key];
@@ -133,15 +139,16 @@ function applyLanguage(lang) {
     loadMessages();
 }
 
-function speak(text) {
+function speak(text, lang) {
     if (!("speechSynthesis" in window)) {
         statusEl.textContent = t("cannotSpeak");
         return;
     }
     lastSpoken = text;
+    lastLang = lang || null;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = currentLang === "bn" ? "bn-BD" : "en-US";
+    utterance.lang = (lang || currentLang) === "bn" ? "bn-BD" : "en-US";
     utterance.rate = slow ? 0.6 : 1;
     window.speechSynthesis.speak(utterance);
 }
@@ -218,14 +225,14 @@ repeatBtn.addEventListener("click", () => {
         statusEl.textContent = t("nothingToRepeat");
         return;
     }
-    speak(lastSpoken);
+    speak(lastSpoken, lastLang);
 });
 
 slowBtn.addEventListener("click", () => {
     slow = !slow;
     updateSlowButton();
     if (lastSpoken !== "") {
-        speak(lastSpoken);
+        speak(lastSpoken, lastLang);
     }
 });
 

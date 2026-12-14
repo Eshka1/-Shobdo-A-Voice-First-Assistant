@@ -15,11 +15,25 @@ def admin_required(fn):
     return wrapper
 
 
+def caregiver_required(fn):
+    """Use below @login_required. Only caregivers (and admins) pass; others get 403."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not current_user.is_authenticated or not getattr(current_user, 'is_caregiver', False):
+            abort(403)
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 def init_security(app):
     @login_manager.user_loader
-    def load_user(user_id):
+    def load_user(session_id):
+        # "<user id>:<session version>". A plain id (older sessions) counts as version 0.
+        user_id, _, version = str(session_id).partition(':')
         doc = User.find_by_id(user_id)
-        return LoginUser(doc) if doc else None
+        if doc is None or str(doc.get('session_version', 0)) != (version or '0'):
+            return None                          # deleted user, or this phone was signed out
+        return LoginUser(doc)
 
     @login_manager.unauthorized_handler
     def unauthorized():
@@ -28,7 +42,7 @@ def init_security(app):
     @app.after_request
     def set_security_headers(response):
         response.headers['Content-Security-Policy'] = \
-            "default-src 'self'; script-src 'self'; object-src 'none'"
+            "default-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data:"
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'no-referrer'

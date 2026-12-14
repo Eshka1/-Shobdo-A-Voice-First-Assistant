@@ -47,8 +47,10 @@ function render() {
         row.textContent = "• " + item;
         bazarList.append(row);
     });
+    const sosBtn = button("🆘 SOS · " + say2("জরুরি সাহায্য", "Emergency help"), emergency, true);
+    sosBtn.id = "sos-btn";
     box.replaceChildren(
-        button("🆘 " + say2("জরুরি সাহায্য", "Emergency help"), emergency, true),
+        sosBtn,
         button("🔈 " + say2("বোতামের কাজ শুনুন", "What do the buttons do?"), help),
         bazarHead, bazarList,
         button("🔊 " + say2("লিস্ট শুনুন", "Read the list"), readList),
@@ -63,13 +65,24 @@ function help() {
 
 function emergency() {
     pendingId = pendingTask = awaiting = null;
-    confirmExtra("জরুরি সাহায্য। ছেলেকে ফোন করার বোতাম দেখাব?", "Emergency. Show the button to call your son?", async () => {
+    confirmExtra("জরুরি সাহায্য। আপনার জরুরি নম্বরে ফোন করার বোতাম দেখাব?", "Emergency. Show the button to call your emergency contact?", async () => {
         const res = await api("/api/contacts");
-        const son = res.ok && res.data.contacts.find((c) => c.name === N("ছেলে"));
-        if (!son) return tell(say2("নম্বর পাওয়া যায়নি।", "No number found."));
+        // The caregiver marks one contact as SOS; older demo data uses "ছেলে" (son).
+        const son = res.ok && (res.data.contacts.find((c) => c.aliases.includes("sos"))
+            || res.data.contacts.find((c) => c.name === N("ছেলে")));
+        if (!son) return tell(say2("জরুরি নম্বর পাওয়া যায়নি। ৯৯৯ নম্বরে ফোন করুন।", "No emergency contact found. Call 999."));
         tell(say2("কল করতে নিচের বোতাম চাপুন।", "Press the button below to call."));
         showCallLink("tel:" + son.phone, son.name);
     });
+}
+
+function highlightSos() {
+    const sos = document.getElementById("sos-btn");
+    if (!sos) return;
+    sos.classList.add("sos-highlight");
+    sos.scrollIntoView({ behavior: "smooth", block: "center" });
+    sos.focus({ preventScroll: true });
+    setTimeout(() => sos.classList.remove("sos-highlight"), 10000);
 }
 
 function readList() {
@@ -189,7 +202,14 @@ async function handle(text) {
         return true;
     }
 
-    if (!reminder && w.length <= 5 && has(/বাঁচাও|সাহায্য|জরুরি|ইমার্জেন্সি|emergency|help me/)) { emergency(); return true; }
+    // Feature 17/20: words alone never start the emergency call flow. Only the red SOS
+    // button does. Here Shobdo only points to the button.
+    if (!reminder && w.length <= 5 && has(/বাঁচাও|সাহায্য|জরুরি|ইমার্জেন্সি|emergency|help me/)) {
+        tell(say2("জরুরি সাহায্য লাগলে লাল SOS বোতাম চাপুন। জাতীয় জরুরি নম্বর ৯৯৯।",
+            "If you need help now, press the red SOS button. The national emergency number is 999."));
+        highlightSos();
+        return true;
+    }
     if (pendingId || pendingTask || awaiting) return false;      // Shobdo is waiting for an answer
 
     if (has(/দেখাও|দেখান|show|go to/)) {

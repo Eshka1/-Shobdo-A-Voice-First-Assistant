@@ -18,10 +18,14 @@ def _check_fields(data, allowed, required):
 
 def validate_register(data):
     """Returns (clean_data, error). Exactly one of them is None."""
-    err = _check_fields(data, allowed=['name', 'email', 'password'],
+    err = _check_fields(data, allowed=['name', 'email', 'password', 'account_type'],
                         required=['name', 'email', 'password'])
     if err:
         return None, err
+    # Public sign-up can make a normal account or a caregiver account. Never an admin.
+    account_type = data.get('account_type', 'user')
+    if account_type not in ('user', 'caregiver'):
+        return None, 'account_type must be "user" or "caregiver"'
 
     name, email, password = data['name'], data['email'], data['password']
     if not all(isinstance(v, str) for v in (name, email, password)):
@@ -36,7 +40,10 @@ def validate_register(data):
         return None, 'Password must be at least 8 characters'
     if len(password.encode('utf-8')) > 72:
         return None, 'Password must be at most 72 bytes'
-    return {'name': name, 'email': email, 'password': password}, None
+    if password.lower() == email or password.isdigit() or password.isalpha():
+        return None, 'Password must mix letters and numbers and must not be your email'
+    return {'name': name, 'email': email, 'password': password,
+            'account_type': account_type}, None
 
 
 def validate_login(data):

@@ -5,13 +5,30 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Shobdo{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
     <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
 
 <body>
-    <header class="text-center mt-4">
-        <h1>Shobdo</h1>
+    <header class="container mt-4">
+        <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
+            <a href="{{ url_for('pages.home') }}" class="brand">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="48" height="48">
+                <span class="brand-name">Shobdo <span lang="bn">· শব্দ</span></span>
+            </a>
+            {% if current_user.is_authenticated %}
+            <nav class="d-flex align-items-center gap-2 flex-wrap user-nav" aria-label="Account">
+                <span class="user-name">{{ current_user.name }}</span>
+                {% if current_user.is_caregiver %}
+                <a class="btn action-btn btn-sm-nav" href="{{ url_for('pages.caregiver_page') }}">Caregiver</a>
+                {% endif %}
+                {% if not current_user.managed %}
+                <button type="button" id="logout-btn" class="btn action-btn action-cancel btn-sm-nav">Sign out</button>
+                {% endif %}
+            </nav>
+            {% endif %}
+        </div>
     </header>
 
     <main>
@@ -19,8 +36,12 @@
     </main>
 
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    {% block scripts %}
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     <script src="{{ url_for('static', filename='js/extras.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
+    {% endblock %}
 </body>
 
 </html>

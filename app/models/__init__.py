@@ -27,4 +27,13 @@ def init_indexes():
     mongo.db.contacts.create_index([('user_id', 1), ('name_key', 1)], unique=True)
     mongo.db.messages.create_index([('user_id', 1), ('received_at', -1)])
 
+    # AI conversation history (Feature 17/20): per user, deleted automatically after 7 days.
+    mongo.db.conversations.create_index([('user_id', 1), ('created_at', -1)])
+    mongo.db.conversations.create_index('created_at', expireAfterSeconds=7 * 24 * 60 * 60)
+
+    # Caregiver pairing (Feature 18): find a code fast; MongoDB deletes it after it expires.
+    mongo.db.users.create_index('managed_by')
+    mongo.db.pairing_codes.create_index('code_hash')
+    mongo.db.pairing_codes.create_index('expires_at', expireAfterSeconds=0)
+
     print("Database indexes created successfully")
