@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Connect this phone - Shobdo{% endblock %}
+
+{% block content %}
+<div class="container mt-4 mb-5">
+    <div class="neu-card auth-card mx-auto text-center">
+        <h1 class="h2 mb-2" lang="bn">এই ফোনটি চালু করুন</h1>
+        <p class="fs-5" lang="en">Connect this phone</p>
+        <p class="fs-4" lang="bn">পরিবারের কাছ থেকে পাওয়া ৬ সংখ্যার কোডটি লিখুন।</p>
+        <p class="fs-5">Type the 6-digit code your family gave you. No password needed.</p>
+
+        <button type="button" id="speak-help" class="btn action-btn w-100 mb-3 fs-5">🔊 শুনুন · Listen</button>
+
+        <div id="form-error" class="alert alert-danger d-none" role="alert"></div>
+
+        <form id="pair-form" novalidate>
+            <label for="code" class="visually-hidden">6-digit code</label>
+            <input type="text" id="code" class="form-control command-input code-input mb-3" inputmode="numeric"
+                autocomplete="one-time-code" maxlength="7" placeholder="১২৩৪৫৬" required>
+            <button type="submit" class="btn action-btn w-100 py-3 fs-3">
+                <span class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span>
+                <span class="btn-label" lang="bn">চালু করুন · Connect</span>
+            </button>
+        </form>
+        <p class="mt-4 mb-0"><a href="{{ url_for('pages.login_page') }}">Caregiver sign in</a></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}{% endblock %}

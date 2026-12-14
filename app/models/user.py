@@ -39,6 +39,8 @@ class User:
 
     @staticmethod
     def verify_password(user, password):
+        if not user.get('password_hash'):      # paired elder accounts have no password at all
+            return False
         return bcrypt.checkpw(
             password.encode('utf-8'),
             user['password_hash'].encode('utf-8')
@@ -67,7 +69,19 @@ class LoginUser(UserMixin):
         self.name = doc['name']
         self.email = doc['email']
         self.role = doc['role']
+        self.managed = doc.get('managed_by') is not None     # an elder paired by a caregiver
+        self.session_version = doc.get('session_version', 0)
+
+    def get_id(self):
+        # The version is part of the id stored in the session and the remember-me cookie.
+        # Bumping session_version in the database ("sign out this phone") makes every old
+        # cookie point to an id that no longer matches, so they all stop working at once.
+        return f'{self.id}:{self.session_version}'
 
     @property
     def is_admin(self):
         return self.role == 'admin'
+
+    @property
+    def is_caregiver(self):
+        return self.role in ('caregiver', 'admin')
