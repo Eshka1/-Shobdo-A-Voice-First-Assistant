@@ -51,6 +51,8 @@ def create_app(config_name=None):
     app.register_blueprint(contacts_bp)
     from app.routes.messages import messages_bp
     app.register_blueprint(messages_bp)
+    from app.routes.guide import guide_bp
+    app.register_blueprint(guide_bp)
     from app.routes.pages import pages_bp
     app.register_blueprint(pages_bp)
     from app.routes.assistant import assistant_bp

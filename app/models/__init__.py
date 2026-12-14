@@ -36,4 +36,8 @@ def init_indexes():
     mongo.db.pairing_codes.create_index('code_hash')
     mongo.db.pairing_codes.create_index('expires_at', expireAfterSeconds=0)
 
+    # Digital Guide: one session per user, deleted by MongoDB once it expires (30 min idle).
+    mongo.db.guide_sessions.create_index('user_id', unique=True)
+    mongo.db.guide_sessions.create_index('expires_at', expireAfterSeconds=0)
+
     print("Database indexes created successfully")

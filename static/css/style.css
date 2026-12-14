@@ -321,3 +321,32 @@ body {
         animation: none;
     }
 }
+
+/* ---- Digital Guide (প্রযুক্তি সহায়ক) ---- */
+.guide-card { max-width: 640px; }
+.guide-note { font-size: 1rem; }
+.guide-menu, .guide-topics, .guide-platforms, .guide-controls {
+    display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem;
+}
+.guide-topics { width: 100%; padding-left: 1rem; border-left: 4px solid var(--green); }
+.guide-btn { min-height: 56px; flex: 1 1 45%; }
+.guide-primary { flex-basis: 100%; background: var(--green); color: #ffffff; font-size: 1.3rem; }
+.guide-safety, .guide-refused { border-color: #8a5a00; }
+.guide-step { margin-top: 1.5rem; padding: 1rem; border: 2px solid var(--green); border-radius: 16px; text-align: left; }
+.guide-step:focus-visible { outline: 4px solid var(--green); outline-offset: 3px; }
+.guide-count { font-weight: 700; color: var(--green-dark); margin-bottom: 0.25rem; }
+.guide-text { font-size: 1.4rem; line-height: 1.6; }
+.guide-meta, .guide-sources { font-size: 1rem; }
+.guide-sources a { color: var(--green-dark); text-decoration: underline; }
+
+/* SHOBDO's own dark colours (Mode A "make the app dark"); contrast checked for WCAG AA. */
+body.shobdo-dark {
+    --bg: #14201a;
+    --text: #e8f3ec;
+    --green: #6fcf97;
+    --green-dark: #a8e6c1;
+    --shadow-dark: #0b120e;
+    --shadow-light: #1d2c24;
+}
+body.shobdo-dark .guide-primary, body.shobdo-dark .action-btn:hover { color: #0b120e; }
+body.shobdo-dark .action-cancel { color: #f2a8a8; border-color: #f2a8a8; }
