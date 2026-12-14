@@ -88,9 +88,7 @@ function clearList() {
 const SKIP = new Set(N("আরে যোগ করো করুন করে কর দাও দিন দিয়ো লিখে লিখো রাখো বানাও তৈরি একটা আমার আমাকে প্লিজ add to my the a prepare make create please in on bazar bazaar shopping list").split(" "));
 
 function addItems(text) {
-    const clean = words(text.replace(/,/g, " | ")).filter((w) => !SKIP.has(w) && !/^(বাজার|লিস্ট|তালিকা|ফর্দ)/.test(w)).join(" ");
-    let items = clean.split(/\s*\|\s*| আর | এবং | and /).filter(Boolean);
-    if (items.length === 1) items = items[0].split(" ");
+    const items = extractItems(text);
     if (!items.length) {
         extra = { ask: "items" };
         return tell(say2("লিস্টে কী কী যোগ করব?", "What should I add to the list?"));
@@ -99,6 +97,75 @@ function addItems(text) {
         setItems(getItems().concat(items));
         tell(say2("যোগ করা হয়েছে।", "Added."));
     });
+}
+
+// ---------- Natural-language understanding for the shopping list ----------
+// Rule-based on purpose: predictable, free, works offline. Every change still asks "yes / no" first.
+const BN_DIGITS = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+const SUFFIXES = ["গুলোতে", "গুলো", "গুলি", "টাতে", "টাকে", "টায়", "খানা", "টা", "টি", "তে", "কে", "ের", "য়ে", "য়", "এ", "ে", "র"].map(N);
+const LEX = {   // stems; a spoken word counts if it starts with one (or is one letter away, for speech-recognition slips)
+    list: "লিস্ট তালিকা ফর্দ বাজার শপিং কেনাকাটা সদাই list shopping grocery groceries bazar bazaar",
+    read: "পড় শোন শুন বল জানা জোর read say tell speak loud repeat",
+    buy: "কিন কেনা আন লাগবে লাগব buy need get bring",
+    add: "যোগ লিখ রাখ ঢোকা add put include write",
+    clear: "মুছ খালি ফেল বাদ clear delete empty erase remove",
+    other: "মনে রিমাইন্ডার মেসেজ ফোন কল যোগাযোগ remind reminder message call phone contact",
+};
+const STEMS = Object.fromEntries(Object.entries(LEX).map(([k, v]) => [k, N(v).split(" ")]));
+const ASK = new Set(N("কী কি কোন কোনটা কোনগুলো what which").split(" "));   // whole words only: "কি" must not match "কিনতে"
+const FILLER = new Set(N("আরে আমার আমাকে আমি একটু কিছু প্লিজ দয়া করে করো করুন কর দাও দিন দিয়ো দিও তো হবে হয়ে আছে আছেও সব আজ আজকে কাল my me i the a an to of some please do can could would you is are on in for and also that this").split(" "));
+const CONJ = new Set(N("আর এবং ও and").split(" "));
+const QTY = /^\d|^(এক|দুই|দু|তিন|চার|পাঁচ|ছয়|আধা|হালি|ডজন|কেজি|গ্রাম|লিটার|প্যাকেট|পিস|kg|g|litre|liter|dozen|pack|packet|piece)/;
+
+function stem(w) {
+    for (const s of SUFFIXES) if (w.length > s.length + 1 && w.endsWith(s)) return w.slice(0, -s.length);
+    return w;
+}
+function near(a, b) {   // true when a and b differ by at most one letter (insert, delete or change)
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { i++; j++; continue; }
+        if (++edits > 1) return false;
+        if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+}
+function tokens(text) {
+    return N(text).toLowerCase().replace(/[০-৯]/g, (d) => BN_DIGITS[d])
+        .replace(/[।,.!?;:'"()\-]/g, " , ").split(/\s+/).filter(Boolean)
+        .map((w) => ({ w, s: stem(w) }));
+}
+function is(tok, kind) {
+    return STEMS[kind].some((st) => tok.w.startsWith(st) || tok.s.startsWith(st) || (st.length >= 4 && near(tok.s, st)));
+}
+
+// Returns { action: "read" | "add" | "clear" } or null when the sentence is not about the list.
+function listIntent(text) {
+    const t = tokens(text).filter((x) => x.w !== ",");
+    const any = (kind) => t.some((x) => is(x, kind));
+    if (!t.length || any("other")) return null;            // reminders, messages and calls stay with the server
+    const list = any("list"), buy = any("buy"), add = any("add");
+    if (!list && !buy && !add) return null;
+    if (list && any("clear")) return { action: "clear" };
+    if (any("read") || t.some((x) => ASK.has(x.w))) return { action: "read" };   // "what do I need to buy?", "লিস্টে কী আছে"
+    return { action: "add" };
+}
+
+// "দুই কেজি চাল আর ডিম লাগবে" -> ["দুই কেজি চাল", "ডিম"];  "চাল ডাল তেল" -> ["চাল", "ডাল", "তেল"]
+function extractItems(text) {
+    const groups = [[]];
+    for (const x of tokens(text)) {
+        if (x.w === "," || CONJ.has(x.w)) { groups.push([]); continue; }
+        if (FILLER.has(x.w) || ASK.has(x.w) || ["list", "read", "buy", "add", "clear"].some((k) => is(x, k))) continue;
+        groups[groups.length - 1].push(x.w);
+    }
+    const items = [];
+    for (const g of groups.filter((g) => g.length)) {
+        if (g.length === 1 || g.some((w) => QTY.test(w))) items.push(g.join(" "));
+        else items.push(...g);                              // "চাল ডাল তেল" said without "আর"
+    }
+    return items;
 }
 
 // ---------- Voice commands ----------
@@ -131,10 +198,10 @@ async function handle(text) {
         if (target) { target.scrollIntoView({ behavior: "smooth" }); tell(say2("এই যে।", "Here it is.")); return true; }
     }
     if (has(/^(হোম|হোমে যাও|উপরে যাও|go home|home)$/)) { window.scrollTo({ top: 0, behavior: "smooth" }); tell(say2("হোমে আছেন।", "You are home.")); return true; }
-    // Chrome often drops "বাজার", so "লিস্টে ..." or "... যোগ করো" is enough
-    if (!reminder && (has(/যোগ কর/) || (has(/বাজার|লিস্ট|ফর্দ|bazar|bazaar|shopping|list/) && has(/লিস্ট|তালিকা|ফর্দ|যোগ|list|add/)))) {
-        if (has(/পড়|পড়|শোনা|read/)) readList();
-        else if (has(/মুছ|clear|delete/)) clearList();
+    const li = reminder ? null : listIntent(text);   // natural phrasing: "কী কী কিনতে হবে", "ডিম আর দুধ লাগবে", "read my list"
+    if (li) {
+        if (li.action === "read") readList();
+        else if (li.action === "clear") clearList();
         else addItems(text);
         return true;
     }
