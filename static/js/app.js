@@ -83,7 +83,12 @@ Object.assign(TEXT.bn, {
     micError: "কথা শোনা যায়নি। আবার চেষ্টা করুন, অথবা লিখে জানান।",
     noRecognition: "এই ব্রাউজারে কথা শোনা যায় না। অনুগ্রহ করে লিখে জানান।"
 });
-
+TEXT.en.yes = "Yes";
+TEXT.en.no = "No";
+TEXT.bn.yes = "হ্যাঁ";
+TEXT.bn.no = "না";
+TEXT.en.loginNeeded = "Please sign in to see your reminders.";
+TEXT.bn.loginNeeded = "রিমাইন্ডার দেখতে অনুগ্রহ করে সাইন ইন করুন।";
 let currentLang = "en";
 let slow = false;
 let lastSpoken = "";
@@ -162,16 +167,21 @@ function startListening() {
 
     recognition.onstart = () => {
         isListening = true;
+        micBtn.classList.add("listening");
         statusEl.textContent = t("listening");
     };
 
     recognition.onresult = (event) => {
-        const heard = event.results[0][0].transcript;
+        const heard = event.results[0][0].transcript.trim();
         console.log("Heard:", heard, "confidence:", event.results[0][0].confidence);
+        if (heard === "") {
+            statusEl.textContent = t("noSpeech");
+            speak(t("noSpeech"));
+            return;
+        }
         statusEl.textContent = t("heard") + heard;
         sendCommand(heard);
     };
-
     recognition.onerror = (event) => {
         console.log("Recognition error:", event.error);
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
@@ -185,10 +195,13 @@ function startListening() {
 
     recognition.onend = () => {
         isListening = false;
+        micBtn.classList.remove("listening");
     };
-
+    isListening = true;
+    micBtn.classList.add("listening");
     recognition.start();
 }
+
 
 micBtn.addEventListener("click", () => {
     if (isListening && recognition) {
@@ -277,7 +290,7 @@ async function loadReminders() {
     if (!res.ok || res.data.reminders.length === 0) {
         const p = document.createElement("p");
         p.className = "text-center fs-5";
-        p.textContent = t("noReminders");
+        p.textContent = res.status === 401 ? t("loginNeeded") : t("noReminders");
         listEl.append(p);
         return;
     }
@@ -306,6 +319,7 @@ async function sendCommand(text) {
         { text: text, lang: currentLang, pending_id: pendingId });
     if (!res.ok) {
         pendingId = null;
+        showConfirmButtons();
         statusEl.textContent = t("micError");
         speak(t("micError"));
         return;
@@ -313,10 +327,19 @@ async function sendCommand(text) {
     const d = res.data;
     const reply = currentLang === "bn" ? d.message_bn : d.message_en;
     pendingId = d.state === "confirm" ? d.pending_id : null;
+    showConfirmButtons();
     statusEl.textContent = reply;
     speak(reply);
     if (d.state === "done" || d.state === "cancelled") loadReminders();
 }
+const confirmRow = document.getElementById("confirm-row");
+
+function showConfirmButtons() {
+    confirmRow.classList.toggle("d-none", pendingId === null);
+}
+
+document.getElementById("yes-btn").addEventListener("click", () => sendCommand(t("yes")));
+document.getElementById("no-btn").addEventListener("click", () => sendCommand(t("no")));
 // On page load: restore the last chosen language
 if (localStorage.getItem("shobdo-lang") === "bn") {
     document.getElementById("lang-bn").checked = true;
