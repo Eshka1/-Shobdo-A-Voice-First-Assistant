@@ -30,8 +30,9 @@ ERROR = 'error'
 # ---------------------------------------------------------------- reply words
 # YES is strict: every word must be a yes-word. NO is lenient: extra words are OK,
 # because cancelling by mistake is safe and executing by mistake is not.
-_YES = [['হ্যাঁ'], ['হ্যা'], ['হাঁ'], ['ঠিক', 'আছে'], ['yes'], ['yeah'], ['yep'], ['confirm']]
-_NO = [['না'], ['নাহ'], ['বাতিল'], ['থামো'], ['থামুন'], ['ভুল'],
+_YES = [['হ্যাঁ'], ['হ্যা'], ['হাঁ'], ['ঠিক', 'আছে'], ['yes'], ['yeah'], ['yep'], ['confirm'],
+        ['হুম'], ['আচ্ছা'], ['করে', 'দাও'], ['হ্যাঁ', 'দাও'], ['ঠিক', 'আছে', 'দাও']]
+_NO = [['না'], ['নাহ'], ['বাতিল'], ['থামো'], ['থামুন'], ['ভুল'], ['বাদ', 'দাও'],
        ['no'], ['nope'], ['cancel'], ['stop'], ['wrong']]
 _NEUTRAL = {'জি', 'please', 'প্লিজ', 'ধন্যবাদ', 'thanks'}
 _MAX_REPLY_TOKENS = 6

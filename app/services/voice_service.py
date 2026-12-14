@@ -7,9 +7,9 @@ Pure logic (no Flask), so it is easy to test. Returns (payload_dict, http_status
 """
 import re
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from app.services.bangla_datetime import TZ, parse_datetime
+from app.services.bangla_datetime import DAY_AFTER, TODAY, TOMORROW, TZ, parse_datetime
 from app.services.confirmation import classify_reply
 from app.services.contact_service import match_contact
 from app.services.intent import interpret, normalize, tokenize
@@ -116,7 +116,41 @@ def _clarify_payload(parsed, task=None):
     task = task or parsed.get('task')
     if parsed['intent'] == 'reminder' and task:
         out['task'] = task          # the browser sends this back with the answer
+    if parsed.get('day'):
+        out['day'] = parsed['day']
     return out
+
+
+def _correct_time(confirmations, user_id, text, pending_id, now):
+    """'না, সাড়ে ৬টায়': keep the task and date, change only the time.
+    Returns None unless this is a time correction of a live pending reminder."""
+    doc = confirmations.store.get(pending_id, user_id)
+    if not doc or doc['type'] != 'reminder' or doc['state'] != 'awaiting_confirmation':
+        return None
+    expires = doc['expires_at']
+    if (expires if expires.tzinfo else expires.replace(tzinfo=UTC)) <= now:
+        return None
+    old = datetime.fromisoformat(doc['params']['remind_at']).astimezone(TZ)
+    clean = normalize(text)
+    words = set(tokenize(clean))
+    # parse from the start of the old date so that "past" is judged below, not here
+    start = old.replace(hour=0, minute=0)
+    base = now if words & (TODAY | TOMORROW | DAY_AFTER) else start - timedelta(seconds=1)
+    if base != now:
+        clean = 'কাল ' + clean
+    when = parse_datetime(clean, now=base)
+    if when.get('code') == 'need_period':      # keep the earlier morning / evening
+        when = parse_datetime(f"{clean} {'am' if old.hour < 12 else 'pm'}".replace(unicodedata.normalize('NFC', 'টায়'), ''), now=base)
+    if when['status'] != 'ok':
+        return None
+    task = doc['params']['task']
+    if when['remind_at'] <= now:
+        confirmations.cancel(user_id, pending_id, now=now)
+        return _clarify_payload({'intent': 'reminder', 'code': 'past',
+                                 'question_bn': MESSAGES['past'][0],
+                                 'question_en': MESSAGES['past'][1]}, task=task), 200
+    return _propose_reminder(confirmations, user_id, task, when['remind_at'], False, now,
+                             replaces=pending_id)
 
 
 def _propose_reminder(confirmations, user_id, task, remind_at, assumed_today, now, replaces=None):
@@ -276,6 +310,10 @@ def _handle_reply(confirmations, user_id, text, pending_id, now, directory=None)
             # "না, মেয়েকে ফোন করো": the old read-back is void, a new one is read back.
             confirmations.cancel(user_id, pending_id, now=now)
             return _propose_call(confirmations, directory, user_id, parsed['target'], now)
+        if parsed['intent'] == 'unknown':
+            corrected = _correct_time(confirmations, user_id, _strip_leading_no(text), pending_id, now)
+            if corrected:
+                return corrected
         if verdict == 'unclear':
             if parsed['intent'] == 'reminder':       # incomplete correction: old read-back is void
                 confirmations.cancel(user_id, pending_id, now=now)
