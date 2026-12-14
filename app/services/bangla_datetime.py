@@ -3,6 +3,8 @@ import unicodedata
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from app.services.banglish import to_bangla
+
 TZ = ZoneInfo('Asia/Dhaka')   # explicit timezone, never the server default
 
 _BN_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
@@ -44,6 +46,7 @@ _BN_WORD_RE = re.compile(r'[\u0980-\u09ff]+')
 
 def words_to_digits(text):
     """'নয়টায়' -> '9টায়', 'nine pm' -> '9 pm'. Expects NFC, lowercase text."""
+    text = to_bangla(text)
     def bangla(match):
         word = match.group(0)
         if word.endswith(_AT_SUFFIX):
@@ -52,7 +55,18 @@ def words_to_digits(text):
                 return f'{hour}{_AT_SUFFIX}'
         return word
     text = _BN_WORD_RE.sub(bangla, text)
-    return _EN_HOUR_RE.sub(lambda m: str(_EN_HOURS[m.group(1)]), text)
+    text = _EN_HOUR_RE.sub(lambda m: str(_EN_HOURS[m.group(1)]), text)
+    return _QUARTER_RE.sub(_quarter, text)
+
+
+_QUARTER_RE = re.compile(unicodedata.normalize('NFC', r'(পৌনে|সোয়া)\s*(\d{1,2})(?=\s*টা)'))
+
+
+def _quarter(m):
+    hour = int(m.group(2))
+    if m.group(1) == 'পৌনে':           # quarter TO the hour
+        return f'{(hour - 2) % 12 + 1}:45'
+    return f'{hour}:15'
 
 
 MESSAGES = {
