@@ -19,3 +19,15 @@ Open http://127.0.0.1:5000 in Chrome. MongoDB must be running.
 ## Limitations (demo)
 Messages and contacts are sample data. Replies and bill payment are simulations.
 The shopping list is stored in the browser. Reminders are spoken only while the page is open.
+
+## AI conversation and sign-in (Features 17-20)
+- Talk about anything: `POST /api/assistant` sends what the user said to Google Gemini on the
+  server (key in `.env` as `GEMINI_API_KEY`, never in the browser). Gemini sorts it into
+  conversation (answered), app action (turned into a normal command that still needs "yes"),
+  or sensitive (only points to the red SOS button). No key = the old keyword commands.
+- History: last 10 exchanges per user (`conversations` collection, deleted after 7 days).
+  `GET /api/assistant/history`, `DELETE /api/assistant/history` (New conversation button).
+- Sign-in pages: `/login`, `/register` (normal or caregiver account, never admin), `/pair`.
+- Elderly users never type a password: the caregiver page (`/caregiver`) gives a 6-digit
+  one-time code; typing it at `/pair` keeps that phone signed in for 180 days, until the
+  caregiver presses "Sign out this phone".

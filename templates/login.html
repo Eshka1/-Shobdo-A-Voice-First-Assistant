@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in - Shobdo{% endblock %}
+
+{% block content %}
+<div class="container mt-4 mb-5">
+    <div class="neu-card auth-card mx-auto">
+        <h1 class="h2 text-center mb-1">Sign in</h1>
+        <p class="text-center fs-5 mb-4">For caregivers and family members</p>
+
+        <div id="form-error" class="alert alert-danger d-none" role="alert"></div>
+
+        <form id="login-form" novalidate>
+            <div class="mb-3">
+                <label for="email" class="form-label fs-5">Email</label>
+                <input type="email" id="email" class="form-control command-input" autocomplete="username"
+                    maxlength="254" required aria-describedby="email-error">
+                <div id="email-error" class="invalid-feedback fs-6"></div>
+            </div>
+            <div class="mb-2">
+                <label for="password" class="form-label fs-5">Password</label>
+                <div class="d-flex gap-2">
+                    <input type="password" id="password" class="form-control command-input"
+                        autocomplete="current-password" maxlength="72" required aria-describedby="password-error">
+                    <button type="button" class="btn action-btn toggle-pw" data-toggle-password="password"
+                        aria-controls="password" aria-pressed="false">Show</button>
+                </div>
+                <div id="password-error" class="invalid-feedback fs-6 d-block"></div>
+            </div>
+
+            <details class="mb-3 forgot">
+                <summary>Forgot password?</summary>
+                <p class="mt-2 mb-0">For your safety Shobdo does not reset passwords by email in this version.
+                    Please ask the Shobdo administrator to help you, or create a new caregiver account and pair
+                    the phone again with a new code.</p>
+            </details>
+
+            <button type="submit" class="btn action-btn w-100 py-3 fs-4">
+                <span class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span>
+                <span class="btn-label">Sign in</span>
+            </button>
+        </form>
+
+        <p class="text-center fs-5 mt-4 mb-2">New here? <a href="{{ url_for('pages.register_page') }}">Create an account</a></p>
+        <hr>
+        <a href="{{ url_for('pages.pair_page') }}" class="btn action-btn w-100 py-3 fs-5" lang="bn">
+            📱 পরিবারের দেওয়া কোড আছে? এখানে চাপুন<br><span lang="en" class="fs-6">I have a code from my family</span>
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}{% endblock %}
