@@ -4,6 +4,8 @@ from pymongo.errors import PyMongoError
 from app.extensions import mongo, limiter
 from app.services.confirmation import ConfirmationService, MongoPendingStore
 from app.services.directory import MongoDirectory
+from app.services.guide_content import PLATFORMS
+from app.services.guide_engine import GuideEngine, MongoGuideStore
 from app.services.reminder_service import MAX_TITLE_LENGTH
 from app.services.voice_service import MESSAGES, clean_task, clean_text, handle_voice_command
 from app.utils.validators import _check_fields
@@ -30,7 +32,7 @@ def voice_command():
     """The user is always taken from the session. The body can never name a user or say
     "confirmed": unknown fields are rejected, and only a server-stored pending action can run."""
     data = request.get_json(silent=True)
-    problem = _check_fields(data, allowed=['text', 'pending_id', 'task', 'lang', 'awaiting'],
+    problem = _check_fields(data, allowed=['text', 'pending_id', 'task', 'lang', 'awaiting', 'platform'],
                             required=['text'])
     if problem:
         return _bad_request(problem)
@@ -43,6 +45,9 @@ def voice_command():
         return _bad_request('lang must be "en" or "bn"')
     if awaiting not in (None, 'contact'):
         return _bad_request('awaiting must be "contact"')
+    platform = data.get('platform')          # the browser's guess, used only by the Digital Guide
+    if platform not in (None, *PLATFORMS):
+        return _bad_request('unknown platform')
 
     if not isinstance(text, str):
         return _bad_request('text must be a string')
@@ -61,7 +66,9 @@ def voice_command():
     try:
         payload, status = handle_voice_command(confirmations, current_user.id, clean_text(text),
                                                pending_id=pending_id, task=task,
-                                               awaiting=awaiting, directory=MongoDirectory())
+                                               awaiting=awaiting, directory=MongoDirectory(),
+                                               guide=GuideEngine(MongoGuideStore(mongo.db.guide_sessions)),
+                                               platform=platform)
     except PyMongoError:
         bn, en = MESSAGES['db_error']
         return _respond({'status': 'failed', 'code': 'db_error', 'speak_bn': bn, 'speak_en': en}, 503)

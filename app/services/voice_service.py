@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from app.services.bangla_datetime import DAY_AFTER, TODAY, TOMORROW, TZ, parse_datetime
 from app.services.confirmation import classify_reply
 from app.services.contact_service import match_contact
+from app.services.guide_engine import is_sensitive, sensitive_payload
 from app.services.intent import interpret, normalize, tokenize
 from app.services.message_service import describe_message
 from app.services.reminder_service import MAX_TITLE_LENGTH, execute_confirmed
@@ -255,9 +256,13 @@ def _read_next_message(directory, user_id):
 
 
 # ------------------------------------------------------------------ the flows
-def _handle_new_command(confirmations, user_id, text, now, directory=None):
+def _handle_new_command(confirmations, user_id, text, now, directory=None, guide=None, platform=None):
     parsed = interpret(text, now=now)
     if parsed['status'] == 'clarify':
+        if guide is not None and parsed.get('code') == 'unknown_command':
+            helped = guide.start_from_voice(user_id, text, platform=platform, now=now)
+            if helped:
+                return helped, 200
         return _clarify_payload(parsed), 200
     intent = parsed['intent']
     if intent == 'reminder':
@@ -265,6 +270,11 @@ def _handle_new_command(confirmations, user_id, text, now, directory=None):
                                  parsed['assumed_today'], now)
     if intent in CONTROLS:
         return _say('control', MESSAGES['silent'], intent=intent, action=intent), 200
+    if guide is not None and intent == 'call' and guide.claims(text):
+        # "ফোন রিস্টার্ট করব" / "whatsapp e call kivabe dibo": a how-to question, not a contact
+        helped = guide.start_from_voice(user_id, text, platform=platform, now=now)
+        if helped:
+            return helped, 200
     if directory is not None:
         if intent == 'call':
             return _propose_call(confirmations, directory, user_id, parsed.get('target', ''), now)
@@ -326,14 +336,22 @@ def _handle_reply(confirmations, user_id, text, pending_id, now, directory=None)
 
 
 def handle_voice_command(confirmations, user_id, text, pending_id=None, task=None, now=None,
-                         awaiting=None, directory=None):
+                         awaiting=None, directory=None, guide=None, platform=None):
     """directory gives access to the user's contacts and messages (see services/directory.py).
-    Without one, call and read-message commands answer "not available yet"."""
+    Without one, call and read-message commands answer "not available yet".
+    guide is the Digital Guide engine; platform is the browser's guess of the user's device."""
     now = now or datetime.now(UTC)
+    # A spoken PIN / OTP / card number goes no further: not parsed, not stored, not repeated.
+    if is_sensitive(text, strict=guide is not None and guide.active(user_id, now)):
+        return sensitive_payload(), 200
     if pending_id is not None:
         return _handle_reply(confirmations, user_id, text, pending_id, now, directory)
     if task is not None:
         return _handle_time_answer(confirmations, user_id, text, task, now)
     if awaiting == 'contact':
         return _handle_contact_answer(confirmations, user_id, text, now, directory)
-    return _handle_new_command(confirmations, user_id, text, now, directory)
+    if guide is not None:            # a running guide hears "হয়েছে", "থাক", "আবার বলো" first
+        reply = guide.continue_from_voice(user_id, text, platform=platform, now=now)
+        if reply:
+            return reply, 200
+    return _handle_new_command(confirmations, user_id, text, now, directory, guide, platform)
